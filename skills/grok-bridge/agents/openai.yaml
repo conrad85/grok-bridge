@@ -1,0 +1,13 @@
+interface:
+  display_name: "Grok Bridge"
+  short_description: "Delegate builds, tests, and reviews to Grok"
+  default_prompt: "Use $grok-bridge to delegate this task to Grok at xhigh effort."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "grok_bridge"
+      description: "Local Grok Build delegation bridge"
+
+policy:
+  allow_implicit_invocation: true

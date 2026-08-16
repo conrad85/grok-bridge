@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "grok_bridge": {
+      "type": "stdio",
+      "cwd": ".",
+      "command": "node",
+      "args": ["./server/index.mjs"]
+    }
+  }
+}

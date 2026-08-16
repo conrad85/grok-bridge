@@ -1,0 +1,33 @@
+{
+  "name": "grok-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local MCP bridge that delegates work from ChatGPT and Codex to Grok Build.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conrad85/grok-bridge.git"
+  },
+  "keywords": ["mcp", "grok", "codex", "chatgpt", "coding-agent"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "check": "node --check server/common.mjs && node --check server/worker.mjs && node --check server/index.mjs && node --check scripts/audit-public.mjs && node --check tests/protocol.mjs && node --check tests/smoke.mjs && node --check tests/live.mjs && node --check tests/background.mjs && node --check tests/builder.mjs",
+    "test": "node tests/protocol.mjs",
+    "test:doctor": "node tests/smoke.mjs",
+    "test:live": "node tests/live.mjs",
+    "test:background": "node tests/background.mjs",
+    "test:builder": "node tests/builder.mjs",
+    "audit:public": "node scripts/audit-public.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.0.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.0.0"
+  }
+}
