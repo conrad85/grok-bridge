@@ -103,6 +103,8 @@ Restart the desktop app after changing MCP or skill configuration.
 | `GROK_BRIDGE_HOME` | Directory for bridge jobs and bounded logs. Defaults to `~/.grok/bridge`. |
 | `XAI_API_KEY` | Optional authentication method when supported by the local Grok CLI. |
 
+After installing or updating the plugin, start a new Codex session so its bundled skill and MCP tools are loaded together. Existing sessions retain the tool set they started with. Do not depend on paths under Codex plugin caches; invoke the plugin through the skill and `grok_*` tools exposed to the session.
+
 ## Safety and privacy
 
 Builder jobs run Grok in its workspace sandbox and add explicit denials for commits, pushes, publishing, deployment, and broad destructive commands. Read-only consultations use stricter permissions. These are defense-in-depth controls, not a substitute for reviewing delegated work.

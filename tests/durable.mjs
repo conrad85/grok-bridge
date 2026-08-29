@@ -140,9 +140,10 @@ const readOnlyArgs = buildGrokArgs(
   },
   path.join(testDir, "prompt.txt"),
 );
-for (const denied of ["Edit", "Write", "MultiEdit", "ApplyPatch", "NotebookEdit"]) {
+for (const denied of ["Edit", "Write", "MultiEdit", "ApplyPatch"]) {
   assert.ok(readOnlyArgs.some((value, index) => value === "--deny" && readOnlyArgs[index + 1] === denied));
 }
+assert.equal(readOnlyArgs.includes("NotebookEdit"), false);
 assert.ok(readOnlyArgs.some((value, index) => value === "--sandbox" && readOnlyArgs[index + 1] === "strict"));
 assert.throws(() => requireDirectory(os.homedir()), /home directory/i);
 

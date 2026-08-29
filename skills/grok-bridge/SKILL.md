@@ -27,6 +27,12 @@ Use Grok as the worker and keep the delegating Codex session responsible for fin
 
 The bridge automatically persists attempts, streams progress, resumes the same Grok session after recoverable turn/token/context boundaries, and stops repeated no-progress runs. Do not manually emulate that loop in a console.
 
+## Plugin availability
+
+- Use the Grok Bridge tools exposed to the current session. Do not construct or search for a cached `SKILL.md` or MCP server path; installation layouts are intentionally not stable interfaces.
+- If the skill is visible but the `grok_*` tools are absent, the session predates the installed or updated plugin. Confirm the plugin is enabled, then continue in a new Codex session. Do not substitute direct Grok CLI calls or a manually launched MCP server.
+- A failed Grok call is not evidence that the plugin is missing. Inspect its returned or persisted reason, correct a demonstrated compatibility/setup problem, and retry only when the failure is recoverable.
+
 ## Boundaries
 
 - Never let Grok and another writer edit the same files concurrently. Serialize writers or use an isolated directory prepared outside the bridge.

@@ -295,7 +295,10 @@ export function buildGrokArgs(request, promptFile, options = {}) {
 
   if (request.autonomy === "read_only") {
     args.push("--permission-mode", "dontAsk", "--sandbox", "strict");
-    for (const deniedTool of ["Edit", "Write", "MultiEdit", "ApplyPatch", "NotebookEdit"] ) {
+    // Grok validates every deny prefix before starting. Keep this list limited
+    // to write tools supported by the current Grok Build CLI; an unknown
+    // prefix makes the whole read-only job fail before it can inspect the cwd.
+    for (const deniedTool of ["Edit", "Write", "MultiEdit", "ApplyPatch"]) {
       args.push("--deny", deniedTool);
     }
     for (const rule of READ_ONLY_ALLOWS) args.push("--allow", rule);

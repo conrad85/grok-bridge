@@ -1,6 +1,6 @@
 {
   "name": "grok-bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Local MCP bridge for durable Grok Build delegation across repositories and standalone workspaces.",
