@@ -119,10 +119,13 @@ The bridge itself has no telemetry and does not bundle credentials. Grok Build m
 
 ```bash
 npm ci
+npm run build:mcp
 npm run check
 npm test
 npm run audit:public
 ```
+
+The committed `dist/index.mjs` and `dist/worker.mjs` are self-contained plugin runtime files. Codex plugin caches do not run `npm install`, so `.mcp.json` intentionally launches the bundle instead of the source tree. Rebuild and commit both files whenever server code or runtime dependencies change.
 
 `npm test` uses a fake Grok executable to cover automatic resume after both historical max-turn result shapes, persisted final output, blocker classification, continuation exhaustion, a no-progress watchdog, and a non-repository working directory.
 

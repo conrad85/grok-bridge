@@ -7,7 +7,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 const cwd = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (!cwd) throw new Error("Pass the absolute fixture directory.");
 const testDir = path.dirname(fileURLToPath(import.meta.url));
-const serverPath = path.resolve(testDir, "..", "server", "index.mjs");
+const serverPath = path.resolve(
+  process.env.GROK_BRIDGE_SERVER_PATH || path.resolve(testDir, "..", "dist", "index.mjs"),
+);
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [serverPath],

@@ -5,7 +5,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(testDir, "..");
-const serverPath = path.join(pluginRoot, "server", "index.mjs");
+const serverPath = path.resolve(
+  process.env.GROK_BRIDGE_SERVER_PATH || path.join(pluginRoot, "dist", "index.mjs"),
+);
 const cwd = path.resolve(process.argv[2] || pluginRoot);
 const transport = new StdioClientTransport({
   command: process.execPath,

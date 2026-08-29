@@ -1,6 +1,6 @@
 {
   "name": "grok-bridge",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Delegate substantial local tasks to Grok Build as durable logical jobs in repositories or standalone workspaces.",
   "author": {
     "name": "Grok Bridge contributors",
@@ -22,8 +22,7 @@
     "defaultPrompt": [
       "Ask Grok to build and test this feature.",
       "Have Grok finish this task in a non-repository workspace.",
-      "Get an independent Grok review of this project.",
-      "Use Grok to reproduce and diagnose this bug."
+      "Get an independent Grok review of this project."
     ]
   },
   "mcpServers": "./.mcp.json"

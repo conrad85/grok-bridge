@@ -4,7 +4,9 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
-const serverPath = path.resolve(testDir, "..", "server", "index.mjs");
+const serverPath = path.resolve(
+  process.env.GROK_BRIDGE_SERVER_PATH || path.resolve(testDir, "..", "dist", "index.mjs"),
+);
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [serverPath],

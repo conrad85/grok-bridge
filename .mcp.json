@@ -4,7 +4,7 @@
       "type": "stdio",
       "cwd": ".",
       "command": "node",
-      "args": ["./server/index.mjs"]
+      "args": ["./dist/index.mjs"]
     }
   }
 }
