@@ -1,6 +1,6 @@
 {
   "name": "grok-bridge",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Delegate substantial local tasks to Grok Build as durable logical jobs in repositories or standalone workspaces.",
   "author": {
     "name": "Grok Bridge contributors",

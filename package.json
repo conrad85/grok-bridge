@@ -1,6 +1,6 @@
 {
   "name": "grok-bridge",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "description": "Local MCP bridge for durable Grok Build delegation across repositories and standalone workspaces.",
@@ -20,10 +20,10 @@
     "node": ">=20"
   },
   "scripts": {
-    "build:mcp": "esbuild server/index.mjs server/worker.mjs --bundle --platform=node --format=esm --target=node20 --outdir=dist --out-extension:.js=.mjs --legal-comments=none --log-level=warning",
+    "build:mcp": "node scripts/build-mcp.mjs",
     "start": "node dist/index.mjs",
     "start:source": "node server/index.mjs",
-    "check": "npm run build:mcp && node --check dist/index.mjs && node --check dist/worker.mjs && node --check server/common.mjs && node --check server/runner.mjs && node --check server/worker.mjs && node --check server/index.mjs && node --check scripts/audit-public.mjs && node --check tests/protocol.mjs && node --check tests/durable.mjs && node --check tests/fake-grok.mjs && node --check tests/smoke.mjs && node --check tests/live.mjs && node --check tests/background.mjs && node --check tests/builder.mjs",
+    "check": "npm run build:mcp && node --check dist/index.mjs && node --check dist/worker.mjs && node --check server/common.mjs && node --check server/runner.mjs && node --check server/worker.mjs && node --check server/index.mjs && node --check scripts/build-mcp.mjs && node --check scripts/audit-public.mjs && node --check tests/protocol.mjs && node --check tests/durable.mjs && node --check tests/fake-grok.mjs && node --check tests/smoke.mjs && node --check tests/live.mjs && node --check tests/background.mjs && node --check tests/builder.mjs",
     "test": "node tests/protocol.mjs && node tests/durable.mjs",
     "test:doctor": "node tests/smoke.mjs",
     "test:live": "node tests/live.mjs",
