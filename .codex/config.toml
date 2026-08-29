@@ -1,0 +1,3 @@
+[mcp_servers.grok_bridge]
+command = "node"
+args = ["./server/index.mjs"]

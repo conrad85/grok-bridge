@@ -1,8 +1,8 @@
 # Grok Bridge
 
-Grok Bridge is a local Model Context Protocol (MCP) server and Codex plugin that lets ChatGPT Desktop and Codex delegate substantial work to the locally installed Grok Build agent.
+Grok Bridge is a local Model Context Protocol (MCP) server and Codex plugin that lets ChatGPT Desktop and Codex delegate substantial work to the locally installed Grok Build agent. It works in repositories and standalone workspace directories.
 
-It supports read-only consultations, background builder/tester jobs, cancellation, session discovery, and transcript export. Delegated jobs use `xhigh` reasoning effort by default.
+It supports durable logical jobs, automatic continuation of recoverable Grok execution boundaries, live progress logs, persisted final results, cancellation, session discovery, and transcript export. Delegated jobs use `xhigh` reasoning effort by default.
 
 > Community project. This repository is not affiliated with, endorsed by, or maintained by xAI or OpenAI. Grok and Grok Build are not included.
 
@@ -11,14 +11,26 @@ It supports read-only consultations, background builder/tester jobs, cancellatio
 | Tool | Purpose |
 | --- | --- |
 | `grok_doctor` | Check the Grok executable, authentication, runtime, and defaults. |
-| `grok_consult` | Run a synchronous, read-only consultation or review. |
-| `grok_start` | Start a background builder, tester, reviewer, or research job. |
-| `grok_poll` | Poll a background job and read bounded log tails. |
+| `grok_consult` | Run a quick synchronous, read-only consultation. |
+| `grok_start` | Start a durable background logical job with workspace or enforced read-only access. |
+| `grok_poll` | Read attempt/continuation state, progress tails, and the persisted final result. |
 | `grok_cancel` | Cancel a known job and its child process tree. |
 | `grok_list` | List recent bridge jobs and Grok sessions. |
 | `grok_export_session` | Export a Grok session transcript as Markdown. |
 
-The bundled skill teaches Codex when to use each tool and requires independent verification of Grok's output.
+The bundled skill routes every task that must finish through `grok_start`, teaches Codex to recover an existing job after caller context compaction, and requires independent verification of Grok's output.
+
+## Completion model
+
+One `grok_start` call creates one logical job under `~/.grok/bridge/jobs`, even when several Grok CLI processes are needed to finish it. The worker:
+
+1. consumes Grok's `streaming-json` output as a progress heartbeat;
+2. treats a normal `end_turn` as completion, not process exit code alone;
+3. automatically resumes the same Grok session after max-turn, max-token, or context boundaries;
+4. keeps per-attempt prompts, stdout, stderr, metadata, and the final result on disk;
+5. stops on authentication, quota, permission, invalid-request, total-deadline, continuation-limit, or repeated no-progress blockers.
+
+Grok's internal context compaction remains inside Grok and does not end a logical job. A Codex caller can reconnect later, find the job with `grok_list`, and continue polling it without watching an interactive console.
 
 ## Requirements
 
@@ -81,6 +93,7 @@ Restart the desktop app after changing MCP or skill configuration.
 - "Ask Grok to review this implementation at xhigh effort."
 - "Use Grok as a builder, implement the feature, and run the tests."
 - "Have Grok reproduce this bug as a tester, then independently verify the result."
+- "Have Grok finish this report in the current non-repository workspace."
 
 ## Configuration
 
@@ -94,6 +107,10 @@ Restart the desktop app after changing MCP or skill configuration.
 
 Builder jobs run Grok in its workspace sandbox and add explicit denials for commits, pushes, publishing, deployment, and broad destructive commands. Read-only consultations use stricter permissions. These are defense-in-depth controls, not a substitute for reviewing delegated work.
 
+Durable reviews, planning, and research can use `grok_start` with `access: "read_only"`; implementation uses `access: "workspace"`.
+
+Always pass an explicit absolute working directory. It may be a Git repository, an isolated worktree, or a dedicated non-repository task directory, but it must not be a filesystem root or an unnecessarily broad home directory. Do not run concurrent write jobs against the same files.
+
 The bridge itself has no telemetry and does not bundle credentials. Grok Build may send prompts and project context to xAI as part of its normal operation. Job requests, output, and logs are stored locally under `GROK_BRIDGE_HOME`. Read [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md) before use.
 
 ## Development
@@ -104,6 +121,8 @@ npm run check
 npm test
 npm run audit:public
 ```
+
+`npm test` uses a fake Grok executable to cover automatic resume after both historical max-turn result shapes, persisted final output, blocker classification, continuation exhaustion, a no-progress watchdog, and a non-repository working directory.
 
 Tests that invoke a real authenticated Grok installation are intentionally separate:
 

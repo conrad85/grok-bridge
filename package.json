@@ -1,9 +1,9 @@
 {
   "name": "grok-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Local MCP bridge that delegates work from ChatGPT and Codex to Grok Build.",
+  "description": "Local MCP bridge for durable Grok Build delegation across repositories and standalone workspaces.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,8 +15,8 @@
   },
   "scripts": {
     "start": "node server/index.mjs",
-    "check": "node --check server/common.mjs && node --check server/worker.mjs && node --check server/index.mjs && node --check scripts/audit-public.mjs && node --check tests/protocol.mjs && node --check tests/smoke.mjs && node --check tests/live.mjs && node --check tests/background.mjs && node --check tests/builder.mjs",
-    "test": "node tests/protocol.mjs",
+    "check": "node --check server/common.mjs && node --check server/runner.mjs && node --check server/worker.mjs && node --check server/index.mjs && node --check scripts/audit-public.mjs && node --check tests/protocol.mjs && node --check tests/durable.mjs && node --check tests/fake-grok.mjs && node --check tests/smoke.mjs && node --check tests/live.mjs && node --check tests/background.mjs && node --check tests/builder.mjs",
+    "test": "node tests/protocol.mjs && node tests/durable.mjs",
     "test:doctor": "node tests/smoke.mjs",
     "test:live": "node tests/live.mjs",
     "test:background": "node tests/background.mjs",

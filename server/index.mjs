@@ -7,12 +7,13 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
 import {
   AUTH_FILE,
+  ACTIVE_STATES,
   BRIDGE_HOME,
+  GROK_ARG_PREFIX,
   GROK_EXE,
   JOBS_DIR,
   TERMINAL_STATES,
   authConfigured,
-  buildGrokArgs,
   createJob,
   ensureBridgeHome,
   executableConfigured,
@@ -20,7 +21,6 @@ import {
   jobDirectory,
   killProcessTree,
   normalizeRequest,
-  parseGrokOutput,
   publicRequest,
   readJson,
   readStatus,
@@ -30,14 +30,15 @@ import {
   updateStatus,
   writeJson,
 } from "./common.mjs";
+import { runLogicalJob } from "./runner.mjs";
 
 const SERVER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.join(SERVER_DIR, "worker.mjs");
 
 const INSTRUCTIONS = [
-  "Use grok_consult for read-only second opinions and grok_start for build/test work.",
-  "Always pass the active project's absolute cwd. Grok uses xhigh effort by default.",
-  "After grok_start, call grok_poll until the job reaches a terminal state.",
+  "Use grok_start for every substantial task that must finish; grok_consult is only for quick synchronous read-only advice.",
+  "Always pass a safe absolute workspace directory; it may be a repository or a non-repository task directory. Grok uses xhigh effort by default.",
+  "After grok_start, call grok_poll until the logical job reaches completed or an actionable terminal blocker. Turn, token, and context boundaries are continued automatically.",
   "Review Grok's output and independently verify its file changes and tests.",
   "Use resume_session_id only for the same project and task; never overlap writers on the same files.",
 ].join(" ");
@@ -66,73 +67,29 @@ function requireReady() {
   }
 }
 
-async function runJobSynchronously(request) {
-  const job = await createJob(request);
-  const args = buildGrokArgs(job.request, job.promptFile);
-  await updateStatus(job.jobDir, {
-    state: "running",
-    startedAt: new Date().toISOString(),
-    workerPid: process.pid,
-  });
-
-  let childPid = null;
-  const outcome = await runCaptured(GROK_EXE, args, {
-    cwd: request.cwd,
-    timeoutMs: request.timeoutSeconds * 1000,
-    maxBytes: 24 * 1024 * 1024,
-    onSpawn(child) {
-      childPid = child.pid;
-      void updateStatus(job.jobDir, { grokPid: child.pid });
-    },
-  });
-  const state = outcome.timedOut
-    ? "timed_out"
-    : outcome.outputLimitExceeded
-      ? "failed"
-      : outcome.code === 0
-        ? "completed"
-        : "failed";
-  const parsed = parseGrokOutput(outcome.stdout);
-  await fsp.writeFile(path.join(job.jobDir, "stdout.log"), outcome.stdout, "utf8");
-  await fsp.writeFile(path.join(job.jobDir, "stderr.log"), outcome.stderr, "utf8");
-  const result = {
-    state,
-    exitCode: outcome.code,
-    signal: outcome.signal,
-    timedOut: outcome.timedOut,
-    outputLimitExceeded: outcome.outputLimitExceeded,
-    output: parsed.parsed,
-    rawOutput: parsed.parsed ? undefined : parsed.raw,
-    stderr: outcome.stderr.trim() || undefined,
-  };
-  await writeJson(path.join(job.jobDir, "result.json"), result);
-  await updateStatus(job.jobDir, {
-    state,
-    completedAt: new Date().toISOString(),
-    grokPid: childPid,
-    exitCode: outcome.code,
-    signal: outcome.signal,
-    timedOut: outcome.timedOut,
-    outputLimitExceeded: outcome.outputLimitExceeded,
-  });
-  return {
-    jobId: job.jobId,
-    sessionId: request.sessionId,
-    request: publicRequest(job.request),
-    ...result,
-  };
-}
-
 async function jobSnapshot(jobId, maxChars) {
   const jobDir = jobDirectory(jobId);
   const request = await readJson(path.join(jobDir, "request.json"));
   let status = await readStatus(jobDir);
-  if (status.state === "running" && status.workerPid && !isProcessRunning(status.workerPid)) {
+  if (ACTIVE_STATES.has(status.state) && status.workerPid && !isProcessRunning(status.workerPid)) {
+    const persistedPid = Number(
+      await fsp.readFile(path.join(jobDir, "grok.pid"), "utf8").catch(() => "0"),
+    );
+    killProcessTree(Number(status.grokPid) || persistedPid);
+    const reason = "The bridge worker exited before writing a terminal result; its Grok process was terminated.";
     status = await updateStatus(jobDir, {
       state: "orphaned",
       completedAt: new Date().toISOString(),
-      error: "The bridge worker is no longer running.",
+      error: reason,
+      reason,
     });
+    if (status.state === "orphaned") {
+      await writeJson(path.join(jobDir, "result.json"), {
+        state: "orphaned",
+        reason,
+        request: publicRequest(request),
+      });
+    }
   }
   const result = await readJson(path.join(jobDir, "result.json")).catch(() => null);
   return {
@@ -150,7 +107,7 @@ async function jobSnapshot(jobId, maxChars) {
 
 function createServer() {
   const server = new McpServer(
-    { name: "grok-bridge", version: "0.1.0" },
+    { name: "grok-bridge", version: "0.2.0" },
     { instructions: INSTRUCTIONS },
   );
 
@@ -173,7 +130,7 @@ function createServer() {
         await ensureBridgeHome();
         let version = null;
         if (executableConfigured()) {
-          const result = await runCaptured(GROK_EXE, ["--version"], {
+          const result = await runCaptured(GROK_EXE, [...GROK_ARG_PREFIX, "--version"], {
             timeoutMs: 10_000,
             maxBytes: 1_000_000,
           });
@@ -206,15 +163,18 @@ function createServer() {
     {
       title: "Consult Grok",
       description:
-        "Run a synchronous, read-only Grok second opinion for planning, research, analysis, or code review. Uses xhigh reasoning by default and cannot edit files.",
+        "Run a quick synchronous, read-only Grok consultation with automatic continuation boundaries. Use durable grok_start for substantial work that must survive client or context restarts.",
       inputSchema: z.object({
         prompt: z.string().min(1).max(200_000).describe("Exact task and desired evidence or output."),
-        cwd: z.string().min(1).describe("Absolute path to the active project directory."),
+        cwd: z.string().min(1).describe("Absolute path to a safe repository or standalone task workspace."),
         role: z.enum(["general", "planner", "reviewer", "researcher"]).default("reviewer"),
         effort: z.enum(["low", "medium", "high", "xhigh"]).default("xhigh"),
         model: z.string().optional(),
         max_turns: z.number().int().min(1).max(40).default(12),
         timeout_seconds: z.number().int().min(30).max(3600).default(900),
+        max_continuations: z.number().int().min(0).max(10).default(2),
+        no_progress_seconds: z.number().int().min(1).max(1800).default(300),
+        max_no_progress_attempts: z.number().int().min(1).max(3).default(1),
         web_search: z.boolean().default(true),
         resume_session_id: z.string().uuid().optional(),
       }),
@@ -232,8 +192,18 @@ function createServer() {
           autonomy: "read_only",
           maxTurns: 12,
           timeoutSeconds: 900,
+          maxContinuations: 2,
+          noProgressSeconds: 300,
+          maxNoProgressAttempts: 1,
         });
-        return text(await runJobSynchronously(request));
+        const job = await createJob(request);
+        const result = await runLogicalJob(job.jobDir, { workerPid: process.pid });
+        return text({
+          jobId: job.jobId,
+          sessionId: request.sessionId,
+          request: publicRequest(job.request),
+          ...result,
+        });
       } catch (error) {
         return failure(error);
       }
@@ -245,19 +215,25 @@ function createServer() {
     {
       title: "Start Grok Builder",
       description:
-        "Start a durable background Grok job for implementation, debugging, testing, or review. It may edit files and run commands inside cwd. Poll the returned job_id until terminal.",
+        "Start one durable logical Grok job for any substantial local task. It automatically resumes turn/token/context boundaries, persists every attempt, and may edit or run commands inside cwd. Poll until completed or an actionable terminal blocker.",
       inputSchema: z.object({
         prompt: z
           .string()
           .min(1)
           .max(200_000)
           .describe("Complete delegated task with scope and acceptance criteria."),
-        cwd: z.string().min(1).describe("Absolute path to the active project directory."),
-        role: z.enum(["general", "builder", "tester", "reviewer"]).default("builder"),
+        cwd: z.string().min(1).describe("Absolute path to a safe repository or standalone task workspace."),
+        role: z
+          .enum(["general", "builder", "tester", "reviewer", "researcher", "planner"])
+          .default("builder"),
+        access: z.enum(["workspace", "read_only"]).default("workspace"),
         effort: z.enum(["low", "medium", "high", "xhigh"]).default("xhigh"),
         model: z.string().optional(),
         max_turns: z.number().int().min(1).max(100).default(30),
-        timeout_seconds: z.number().int().min(30).max(14_400).default(3600),
+        timeout_seconds: z.number().int().min(30).max(86_400).default(14_400),
+        max_continuations: z.number().int().min(0).max(50).default(12),
+        no_progress_seconds: z.number().int().min(1).max(3600).default(600),
+        max_no_progress_attempts: z.number().int().min(1).max(5).default(2),
         web_search: z.boolean().default(true),
         resume_session_id: z.string().uuid().optional(),
       }),
@@ -272,9 +248,12 @@ function createServer() {
       try {
         requireReady();
         const request = normalizeRequest(input, {
-          autonomy: "workspace",
+          autonomy: input.access === "read_only" ? "read_only" : "workspace",
           maxTurns: 30,
-          timeoutSeconds: 3600,
+          timeoutSeconds: 14_400,
+          maxContinuations: 12,
+          noProgressSeconds: 600,
+          maxNoProgressAttempts: 2,
         });
         const job = await createJob(request);
         const worker = spawn(process.execPath, [WORKER_PATH, job.jobDir], {
@@ -303,7 +282,7 @@ function createServer() {
     {
       title: "Poll Grok Job",
       description:
-        "Read a background Grok job's state, final result, and bounded log tails. Continue polling while state is queued or running.",
+        "Read a durable Grok logical job's attempt/continuation state, bounded progress tails, and final result. Continue polling while queued, running, or continuing.",
       inputSchema: z.object({
         job_id: z.string().uuid(),
         max_chars: z.number().int().min(1000).max(50_000).default(12_000),
@@ -345,12 +324,29 @@ function createServer() {
         if (TERMINAL_STATES.has(status.state)) {
           return text({ jobId: id, alreadyTerminal: true, status });
         }
-        const pid = Number(status.workerPid || status.grokPid);
-        const terminated = killProcessTree(pid);
+        const persistedPid = Number(
+          await fsp.readFile(path.join(jobDir, "grok.pid"), "utf8").catch(() => "0"),
+        );
+        const grokPid = Number(status.grokPid) || persistedPid;
+        const workerPid = Number(status.workerPid);
+        const reason = "Cancelled by the calling Codex/ChatGPT session.";
         const next = await updateStatus(jobDir, {
           state: "cancelled",
           completedAt: new Date().toISOString(),
-          cancelledPid: Number.isInteger(pid) ? pid : null,
+          cancelledPid: Number.isInteger(grokPid) ? grokPid : workerPid,
+          reason,
+        });
+        if (next.state !== "cancelled") {
+          return text({ jobId: id, alreadyTerminal: true, status: next });
+        }
+        const grokTerminated = killProcessTree(grokPid);
+        const workerTerminated = workerPid === grokPid ? false : killProcessTree(workerPid);
+        const terminated = grokTerminated || workerTerminated;
+        await writeJson(path.join(jobDir, "result.json"), {
+          state: "cancelled",
+          reason,
+          terminated,
+          request: publicRequest(await readJson(path.join(jobDir, "request.json"))),
         });
         return text({ jobId: id, terminated, status: next });
       } catch (error) {
@@ -400,7 +396,7 @@ function createServer() {
         if (executableConfigured()) {
           const outcome = await runCaptured(
             GROK_EXE,
-            ["sessions", "list", "--limit", String(limit)],
+            [...GROK_ARG_PREFIX, "sessions", "list", "--limit", String(limit)],
             {
               timeoutMs: 30_000,
               maxBytes: 4 * 1024 * 1024,
@@ -435,7 +431,7 @@ function createServer() {
     async ({ session_id, max_chars }) => {
       try {
         const id = requireUuid(session_id, "session_id");
-        const outcome = await runCaptured(GROK_EXE, ["export", id], {
+        const outcome = await runCaptured(GROK_EXE, [...GROK_ARG_PREFIX, "export", id], {
           timeoutMs: 60_000,
           maxBytes: 16 * 1024 * 1024,
         });

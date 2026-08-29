@@ -1,7 +1,7 @@
 interface:
   display_name: "Grok Bridge"
-  short_description: "Delegate builds, tests, and reviews to Grok"
-  default_prompt: "Use $grok-bridge to delegate this task to Grok at xhigh effort."
+  short_description: "Let Grok finish durable tasks in any workspace"
+  default_prompt: "Use $grok-bridge to have Grok finish this task at xhigh effort, then independently review the final result."
 
 dependencies:
   tools:

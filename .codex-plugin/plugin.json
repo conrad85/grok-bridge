@@ -1,7 +1,7 @@
 {
   "name": "grok-bridge",
-  "version": "0.1.0",
-  "description": "Delegate building, testing, reviewing, and research tasks to local Grok Build from ChatGPT and Codex.",
+  "version": "0.2.0",
+  "description": "Delegate substantial local tasks to Grok Build as durable logical jobs in repositories or standalone workspaces.",
   "author": {
     "name": "Grok Bridge contributors",
     "url": "https://github.com/conrad85/grok-bridge"
@@ -13,14 +13,15 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Grok Bridge",
-    "shortDescription": "Use Grok Build as a builder, tester, and reviewer.",
-    "longDescription": "A local MCP bridge for durable, xhigh-effort delegation from ChatGPT and Codex to Grok Build, with background jobs, session continuation, bounded logs, and a reusable workflow skill.",
+    "shortDescription": "Let Grok finish durable tasks in any workspace.",
+    "longDescription": "A local MCP bridge for durable, xhigh-effort delegation from ChatGPT and Codex to Grok Build, with background logical jobs, automatic session continuation across execution boundaries, progress watchdogs, persisted final results, and support for repositories and standalone workspaces.",
     "developerName": "Grok Bridge contributors",
     "category": "DeveloperTools",
     "capabilities": ["Interactive", "Write"],
     "websiteURL": "https://github.com/conrad85/grok-bridge",
     "defaultPrompt": [
       "Ask Grok to build and test this feature.",
+      "Have Grok finish this task in a non-repository workspace.",
       "Get an independent Grok review of this project.",
       "Use Grok to reproduce and diagnose this bug."
     ]
